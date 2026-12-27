@@ -410,8 +410,6 @@
 <script>
   let currentStep = 0;
   let watchLeave = false;
-  let watchHeadTurn = false;
-  let headTurnTriggered = false;
   let audioCtx = null;
   let droneGain = null;
   let chatTurnCount = 0;
@@ -421,10 +419,6 @@
   let idleTimers = [];
   let cameraStream = null;
   let cameraEnabled = false;
-  let motionInterval = null;
-  let prevFrameData = null;
-  let baselineFrame = null;
-  let turnHoldCount = 0;
 
   const AFFECTION_KEYS = ["我愛你", "愛你", "留下來", "留下来", "不走", "陪你", "想你", "喜歡你", "喜欢你", "stay", "love"];
   const LEAVE_KEYS = ["離開", "离开", "走開", "走开", "退出", "逃離", "逃离", "關掉", "关掉", "exit", "escape", "bye", "666"];
@@ -550,71 +544,6 @@
     setTimeout(() => shadow.classList.remove('show'), duration);
   }
 
-  function startHeadTurnDetection() {
-    if (motionInterval || !cameraEnabled) return;
-    const video = document.getElementById('cam-video');
-    const canvas = document.createElement('canvas');
-    canvas.width = 48;
-    canvas.height = 36;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-
-    motionInterval = setInterval(() => {
-      if (!watchHeadTurn || headTurnTriggered || video.readyState < 2) {
-        baselineFrame = null;
-        prevFrameData = null;
-        turnHoldCount = 0;
-        return;
-      }
-
-      ctx.drawImage(video, 0, 0, 48, 36);
-      const data = ctx.getImageData(0, 0, 48, 36).data;
-
-      if (!baselineFrame) {
-        baselineFrame = new Uint8ClampedArray(data);
-        prevFrameData = new Uint8ClampedArray(data);
-        return;
-      }
-
-      let frameDiffSum = 0;
-      let baseDiffSum = 0;
-      const totalPixels = 48 * 36;
-
-      for (let i = 0; i < data.length; i += 4) {
-        const fd = (Math.abs(data[i] - prevFrameData[i]) +
-                    Math.abs(data[i + 1] - prevFrameData[i + 1]) +
-                    Math.abs(data[i + 2] - prevFrameData[i + 2])) / 3;
-        const bd = (Math.abs(data[i] - baselineFrame[i]) +
-                    Math.abs(data[i + 1] - baselineFrame[i + 1]) +
-                    Math.abs(data[i + 2] - baselineFrame[i + 2])) / 3;
-
-        frameDiffSum += fd;
-        baseDiffSum += bd;
-      }
-
-      const avgFrameDiff = frameDiffSum / totalPixels;
-      const avgBaseDiff = baseDiffSum / totalPixels;
-
-      if (avgFrameDiff > 8 || avgBaseDiff > 12) {
-        turnHoldCount++;
-        if (turnHoldCount >= 2 || avgFrameDiff > 16) {
-          triggerHeadTurnLine();
-        }
-      } else {
-        turnHoldCount = Math.max(0, turnHoldCount - 1);
-      }
-
-      prevFrameData = new Uint8ClampedArray(data);
-    }, 180);
-  }
-
-  function triggerHeadTurnLine() {
-    if (headTurnTriggered || isTerminalActive) return;
-    headTurnTriggered = true;
-    flashCamShadow(1800);
-    triggerBloodFlash();
-    showReaction("你回頭了，對吧？");
-  }
-
   async function enableRealCamera() {
     const box = document.getElementById('cam-box');
     const video = document.getElementById('cam-video');
@@ -626,7 +555,6 @@
       video.srcObject = cameraStream;
       video.style.display = 'block';
       fallback.style.display = 'none';
-      startHeadTurnDetection();
       return;
     }
 
@@ -645,7 +573,6 @@
       video.style.display = 'block';
       fallback.style.display = 'none';
       mode.innerText = 'LIVE_CAM';
-      startHeadTurnDetection();
     } catch (err) {
       mode.innerText = 'DENIED';
       fallback.innerHTML = '<span>鏡頭被你擋住了</span><span>但我還是看得見你</span>';
@@ -835,10 +762,6 @@
       q: "8. 這是你嗎？",
       onEnter: () => {
         enableRealCamera();
-        baselineFrame = null;
-        prevFrameData = null;
-        turnHoldCount = 0;
-        watchHeadTurn = true;
         setTimeout(() => flashCamShadow(1400), 900);
       },
       opts: [
@@ -854,7 +777,7 @@
         document.title = "別回頭";
       },
       opts: [
-        { text: "沒人", reply: "你回頭了，對吧？", next: 9 },
+        { text: "沒人", reply: "嗯，只有我抱著你。", next: 9 },
         { text: "不敢看", reply: "聰明，閉上眼也能感覺到我。", next: 9 }
       ]
     },
@@ -862,7 +785,6 @@
       q: "10. 滑鼠是不是想往右上角摸了？",
       onEnter: () => {
         watchLeave = true;
-        watchHeadTurn = false;
         if (droneGain && audioCtx) droneGain.gain.setValueAtTime(0.14, audioCtx.currentTime);
       },
       opts: [
@@ -986,27 +908,27 @@
     const timeStr = getRealTimeStr();
 
     if (/(怕|害怕|救命|恐怖|嚇死|抖|發抖|scared|help)/.test(norm)) {
-      return `發抖了嗎？越怕我，我就越想把你抱緊到不能呼吸。`;
+      return "發抖了嗎？越怕我，我就越想把你抱緊到不能呼吸。";
     }
     if (/(睡|累|睏|晚安|休息|想睡|sleep|tired)/.test(norm)) {
       return `現在 ${timeStr}，你想閉上眼？萬一你睡著了偷偷溜走怎麼辦。`;
     }
     if (/(哈哈|呵|笑|好笑|lol|haha|xd|呵呵)/.test(norm)) {
-      return `你還在笑……鏡頭裡你的嘴角明明在顫抖，別裝了。`;
+      return "你還在笑……鏡頭裡你的嘴角明明在顫抖，別裝了。";
     }
     if (/(討厭|煩|滾|神經病|假的|騙人|hate|fake)/.test(norm)) {
-      return `說討厭也沒用，我早就把你記在心底最深的地方了，刪不掉的。`;
+      return "說討厭也沒用，我早就把你記在心底最深的地方了，刪不掉的。";
     }
     if (/(在嗎|誰|你是誰|哪位|看得到|鏡頭|眼睛|監視)/.test(norm)) {
       flashCamShadow(1400);
-      return `鏡頭一直亮著，我連你眨眼幾次都算得清清楚楚。`;
+      return "鏡頭一直亮著，我連你眨眼幾次都算得清清楚楚。";
     }
     if (/(幾點|時間|現在|time)/.test(norm)) {
       return `現在 ${timeStr}，你還有大把時間可以乖乖陪我。`;
     }
     if (/(門|窗|鎖|燈|外面|背後|身後)/.test(norm)) {
       triggerShake();
-      return `別去碰那些東西，你只需要盯著我、回答我就夠了。`;
+      return "別去碰那些東西，你只需要盯著我、回答我就夠了。";
     }
     if (/(嗎|\?|？|吧|呢)$/.test(rawInput.trim())) {
       return `你問「${rawInput.trim()}」……你覺得在這種時候，我會放你走嗎？`;

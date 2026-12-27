@@ -205,12 +205,13 @@
     color: #ff2a2a;
   }
 
+  /* 攝影機視窗與黑影層 */
   #cam-box {
     display: none;
     position: fixed;
     top: 16px;
     right: 16px;
-    width: 210px;
+    width: 220px;
     aspect-ratio: 4 / 3;
     background: #070707;
     border: 1px solid #ff2a2a;
@@ -227,6 +228,22 @@
     transform: scaleX(-1);
     filter: grayscale(1) contrast(1.65) brightness(0.72);
     display: none;
+  }
+
+  /* 突然出現的黑影人形剪影 */
+  #cam-shadow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.22s ease;
+    background:
+      radial-gradient(ellipse 26% 34% at 74% 38%, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.72) 55%, transparent 80%),
+      radial-gradient(ellipse 46% 58% at 76% 86%, rgba(0, 0, 0, 0.98) 0%, rgba(0, 0, 0, 0.78) 58%, transparent 85%);
+  }
+
+  #cam-shadow.show {
+    opacity: 1;
   }
 
   #cam-fallback {
@@ -284,7 +301,7 @@
   }
 
   .full-screen h1 {
-    font-size: clamp(34px, 7vw, 68px);
+    font-size: clamp(32px, 7vw, 64px);
     margin: 0;
     letter-spacing: 4px;
   }
@@ -306,22 +323,23 @@
   #jumpscare-screen {
     background: #000;
     z-index: 3000;
+    padding: 0;
   }
 
-  #jumpscare-face {
-    font-size: clamp(72px, 22vw, 180px);
-    line-height: 1;
-    color: #ff002b;
-    text-shadow: 0 0 36px rgba(255, 0, 43, 0.9);
+  #jumpscare-img {
+    width: 100vw;
+    height: 100vh;
+    object-fit: cover;
+    filter: contrast(1.25) brightness(0.95);
   }
 
-  .shake { animation: shake 0.22s infinite; }
+  .shake { animation: shake 0.18s infinite; }
   @keyframes shake {
-    0% { transform: translate(3px, 1px); }
-    25% { transform: translate(-3px, -2px); }
-    50% { transform: translate(2px, -3px); }
-    75% { transform: translate(-2px, 2px); }
-    100% { transform: translate(1px, -1px); }
+    0% { transform: translate(4px, 2px); }
+    25% { transform: translate(-4px, -3px); }
+    50% { transform: translate(3px, -4px); }
+    75% { transform: translate(-3px, 3px); }
+    100% { transform: translate(2px, -2px); }
   }
 </style>
 </head>
@@ -329,6 +347,7 @@
 
 <div id="cam-box">
   <video id="cam-video" autoplay playsinline muted></video>
+  <div id="cam-shadow"></div>
   <div id="cam-fallback">
     <span>NO SIGNAL // 權限未開</span>
     <span>鏡頭仍持續嘗試連線</span>
@@ -343,8 +362,8 @@
 </div>
 
 <div id="mouse-warning" class="full-screen" onclick="dismissMouseWarning()">
-  <h1 id="warning-text">現在關掉網頁，它就會失去螢幕的阻隔。</h1>
-  <p style="color:#888; margin:0;">（點擊任意處繼續）</p>
+  <h1 id="warning-text">你別想跑。</h1>
+  <p style="color:#aaa; margin:0;">（點擊任意處繼續）</p>
 </div>
 
 <div id="thanks-screen" class="full-screen">
@@ -358,8 +377,7 @@
 </div>
 
 <div id="jumpscare-screen" class="full-screen shake">
-  <div id="jumpscare-face">◉_◉</div>
-  <h1 style="color:#ff002b;">別想逃了。</h1>
+  <img id="jumpscare-img" src="./scare.jpg" alt="">
 </div>
 
 <div id="final-screen" class="full-screen">
@@ -393,7 +411,9 @@
 
 <script>
   let currentStep = 0;
-  let watchMouseLeave = false;
+  let watchLeave = false;
+  let watchHeadTurn = false;
+  let headTurnTriggered = false;
   let audioCtx = null;
   let droneGain = null;
   let chatTurnCount = 0;
@@ -403,6 +423,8 @@
   let idleTimers = [];
   let cameraStream = null;
   let cameraEnabled = false;
+  let motionInterval = null;
+  let prevFrameData = null;
 
   const AFFECTION_KEYS = ["我愛你", "愛你", "留下來", "留下来", "不走", "陪你", "想你", "喜歡你", "喜欢你", "stay", "love"];
   const LEAVE_KEYS = ["離開", "离开", "走開", "走开", "退出", "逃離", "逃离", "關掉", "关掉", "exit", "escape", "bye", "666"];
@@ -521,6 +543,48 @@
     setTimeout(() => document.body.classList.remove('blood-flash'), 1200);
   }
 
+  function flashCamShadow(duration = 1600) {
+    const shadow = document.getElementById('cam-shadow');
+    shadow.classList.add('show');
+    playGlitchBeep(72, 0.25);
+    setTimeout(() => shadow.classList.remove('show'), duration);
+  }
+
+  // 偵測鏡頭畫面大幅變化（近似回頭）
+  function startHeadTurnDetection() {
+    if (motionInterval || !cameraEnabled) return;
+    const video = document.getElementById('cam-video');
+    const canvas = document.createElement('canvas');
+    canvas.width = 32;
+    canvas.height = 24;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+    motionInterval = setInterval(() => {
+      if (!watchHeadTurn || headTurnTriggered || video.readyState < 2) return;
+      ctx.drawImage(video, 0, 0, 32, 24);
+      const data = ctx.getImageData(0, 0, 32, 24).data;
+      if (prevFrameData) {
+        let diff = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          diff += Math.abs(data[i] - prevFrameData[i]);
+        }
+        const avgDiff = diff / (32 * 24);
+        if (avgDiff > 24) {
+          triggerHeadTurnLine();
+        }
+      }
+      prevFrameData = new Uint8ClampedArray(data);
+    }, 350);
+  }
+
+  function triggerHeadTurnLine() {
+    if (headTurnTriggered || isTerminalActive) return;
+    headTurnTriggered = true;
+    flashCamShadow(1800);
+    triggerBloodFlash();
+    showReaction("你回頭了，對吧？");
+  }
+
   async function enableRealCamera() {
     const box = document.getElementById('cam-box');
     const video = document.getElementById('cam-video');
@@ -532,6 +596,7 @@
       video.srcObject = cameraStream;
       video.style.display = 'block';
       fallback.style.display = 'none';
+      startHeadTurnDetection();
       return;
     }
 
@@ -550,6 +615,7 @@
       video.style.display = 'block';
       fallback.style.display = 'none';
       mode.innerText = 'LIVE_CAM';
+      startHeadTurnDetection();
     } catch (err) {
       mode.innerText = 'DENIED';
       fallback.innerHTML = '<span>鏡頭被你擋住了</span><span>但我還是看得見你</span>';
@@ -573,3 +639,474 @@
     osc.start();
   }
 
+  function playGlitchBeep(freq = 180, duration = 0.15) {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
+  // 1 秒高音量尖叫音效
+  function playScream1Sec() {
+    if (!audioCtx) initHorrorAudio();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const dur = 1.0;
+
+    // 尖銳白噪音
+    const bufferSize = audioCtx.sampleRate * dur;
+    const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const output = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      output[i] = (Math.random() * 2 - 1);
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = noiseBuffer;
+    const bandpass = audioCtx.createBiquadFilter();
+    bandpass.type = 'bandpass';
+    bandpass.frequency.setValueAtTime(2400, now);
+    bandpass.Q.setValueAtTime(2.5, now);
+    const noiseGain = audioCtx.createGain();
+    noiseGain.gain.setValueAtTime(0.85, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.01, now + dur);
+    noise.connect(bandpass);
+    bandpass.connect(noiseGain);
+    noiseGain.connect(audioCtx.destination);
+    noise.start(now);
+    noise.stop(now + dur);
+
+    // 不和諧尖叫雙震盪器
+    [820, 1140, 1690].forEach((f, idx) => {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = idx % 2 === 0 ? 'sawtooth' : 'square';
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.linearRampToValueAtTime(f * 0.52, now + dur);
+      g.gain.setValueAtTime(0.28, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    });
+  }
+
+  function clearIdleTimers() {
+    idleTimers.forEach(id => clearTimeout(id));
+    idleTimers = [];
+  }
+
+  // 第 3 題起：等 25 秒變黑底紅字，再等 5 秒下一句，再等太久自動幫選
+  function scheduleYandereIdle(stepIndex) {
+    clearIdleTimers();
+    if (isTerminalActive || stepIndex < 2) return;
+
+    const t1 = setTimeout(() => {
+      if (isTerminalActive || isTransitioning) return;
+      document.body.classList.add('corrupted');
+      triggerShake();
+      playGlitchBeep(95, 0.3);
+      showReaction("你不是這麼安靜的人。");
+
+      const t2 = setTimeout(() => {
+        if (isTerminalActive || isTransitioning) return;
+        playGlitchBeep(125, 0.35);
+        showReaction("怎麼還不選……是不是想偷偷跑掉？");
+
+        const t3 = setTimeout(() => {
+          if (isTerminalActive || isTransitioning) return;
+          const firstBtn = document.querySelector('#options-box button');
+          if (firstBtn) {
+            showReaction("算了，我幫你選好了。");
+            firstBtn.click();
+          }
+        }, 5000);
+        idleTimers.push(t3);
+      }, 5000);
+      idleTimers.push(t2);
+    }, 25000);
+
+    idleTimers.push(t1);
+  }
+
+  ['pointerdown', 'pointermove', 'keydown'].forEach(ev => {
+    document.addEventListener(ev, () => {
+      if (!isTerminalActive && currentStep >= 2) {
+        scheduleYandereIdle(currentStep);
+      }
+    }, { passive: true });
+  });
+
+  function showReaction(text) {
+    const el = document.getElementById('reaction-line');
+    el.innerText = text;
+    el.classList.add('show');
+  }
+
+  const questions = [
+    {
+      q: "1. 你現在用的是哪種裝置？",
+      opts: [
+        { text: "電腦", reply: "螢幕距離剛好，方便看清你的表情。", next: 1 },
+        { text: "手機 / 平板", reply: "拿這麼近，反光裡連你的呼吸都看得見。", next: 1 }
+      ]
+    },
+    {
+      q: "2. 房間裡的燈開著嗎？",
+      opts: [
+        { text: "有開燈", reply: "燈光只照得到前面，你身後還是黑的。", next: 2 },
+        { text: "關著，只有螢幕亮", reply: "很好，這樣我比較容易對焦。", next: 2 }
+      ]
+    },
+    {
+      q: "3. 剛剛游標有沒有頓一下？",
+      opts: [
+        { text: "有", reply: "是我牽著你的手，別掙扎。", next: 3 },
+        { text: "沒感覺", reply: "你只是習慣被我獨占了。", next: 3 }
+      ]
+    },
+    {
+      q: () => `4. 現在 ${getRealTimeStr()}，房間裡只有你？`,
+      opts: [
+        { text: "只有我", reply: "錯，還有我一直陪著你。", next: 4 },
+        { text: "還有別人", reply: "那我會讓他們都離開，只剩你。", next: 4 }
+      ]
+    },
+    {
+      q: "5. 你信得過這台裝置嗎？",
+      opts: [
+        { text: "信", reply: "乖，只要你信我就夠了。", next: 5 },
+        { text: "不信", action: "dodgeButton" }
+      ]
+    },
+    {
+      q: "6. 視線停在正中央，別往旁邊瞄。",
+      opts: [
+        { text: "好，我盯著", reply: "真聽話，我就喜歡你這樣。", next: 6 }
+      ]
+    },
+    {
+      q: () => `7. ${getDeviceType()} 已鎖定，開啟即時鏡頭比對。`,
+      onEnter: () => {
+        enableRealCamera();
+        watchLeave = true;
+        if (droneGain && audioCtx) droneGain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        playGlitchBeep(120, 0.3);
+      },
+      opts: [
+        { text: "看到畫面了", reply: "對，這樣我就再也不會弄丟你。", next: 7 },
+        { text: "不想開鏡頭", reply: "關掉預覽也沒用，鏡頭一直開著。", next: 7 }
+      ]
+    },
+    {
+      q: "8. 這是你嗎？",
+      onEnter: () => {
+        enableRealCamera();
+        watchHeadTurn = true;
+        setTimeout(() => flashCamShadow(1400), 900);
+      },
+      opts: [
+        { text: "是我", reply: "嗯，跟我想的一樣好看。", next: 8 },
+        { text: "不像", reply: "別否認，鏡頭不會說謊。", next: 8 }
+      ]
+    },
+    {
+      q: "9. 畫面突然變紅了——你右邊那是誰？",
+      onEnter: () => {
+        triggerBloodFlash();
+        flashCamShadow(1800);
+        document.title = "別回頭";
+      },
+      opts: [
+        { text: "沒人", reply: "你回頭了，對吧？", next: 9 },
+        { text: "不敢看", reply: "聰明，閉上眼也能感覺到我。", next: 9 }
+      ]
+    },
+    {
+      q: "10. 滑鼠是不是想往右上角摸了？",
+      onEnter: () => {
+        watchLeave = true;
+        watchHeadTurn = false;
+        if (droneGain && audioCtx) droneGain.gain.setValueAtTime(0.14, audioCtx.currentTime);
+      },
+      opts: [
+        { text: "想關掉", reply: "你別想跑。", next: 10 },
+        { text: "撐著", reply: "手心流汗了嗎？我幫你擦。", next: 10 }
+      ]
+    },
+    {
+      q: "11. 鏡頭裡的你，剛剛是不是笑了一下？",
+      opts: [
+        { text: "沒有", reply: "明明有，你心裡其實很開心。", next: 11 },
+        { text: "只是覺得好笑", reply: "笑吧，只要你只對我笑。", next: 11 }
+      ]
+    },
+    {
+      q: "12. 門鎖有扣好嗎？",
+      opts: [
+        { text: "有", reply: "太好了，誰都進不來打擾我們。", next: 12 },
+        { text: "不知道", reply: "那別去確認了，待在這裡就好。", next: 12 }
+      ]
+    },
+    {
+      q: "13. 評估結束。準備進入終端機。",
+      onEnter: () => {
+        triggerBloodFlash();
+        document.title = "我在看你";
+      },
+      opts: [
+        { text: "[ 進終端機 ]", reply: "進去吧，鏡頭會一直開著陪你。", action: "openTerminal" }
+      ]
+    }
+  ];
+
+  function startSurvey() {
+    initHorrorAudio();
+    watchLeave = true;
+    renderQuestion(0);
+  }
+
+  function renderQuestion(index) {
+    currentStep = index;
+    isTransitioning = false;
+    applyDarknessProgression(index, questions.length);
+
+    const data = questions[index];
+    if (data.onEnter) data.onEnter();
+
+    document.getElementById('q-counter').innerText = `進度：${index + 1} / ${questions.length}`;
+    document.getElementById('progress-bar').style.width = `${((index + 1) / questions.length) * 100}%`;
+    document.getElementById('question-text').innerText = typeof data.q === 'function' ? data.q() : data.q;
+
+    const reaction = document.getElementById('reaction-line');
+    reaction.classList.remove('show');
+    reaction.innerText = '';
+
+    const optsBox = document.getElementById('options-box');
+    optsBox.innerHTML = '';
+
+    data.opts.forEach((opt) => {
+      const btn = document.createElement('button');
+      btn.innerText = opt.text;
+
+      if (opt.action === "dodgeButton") {
+        let dodged = false;
+        btn.onmouseover = () => {
+          if (dodged) return;
+          dodged = true;
+          playGlitchBeep(310, 0.08);
+          btn.innerText = "算了，我信";
+          btn.style.color = "#ff2a2a";
+        };
+        btn.onclick = () => handleOptionSelect(btn, "連按鈕都怕我了。", 5);
+      } else if (opt.action === "openTerminal") {
+        btn.onclick = () => handleOptionSelect(btn, opt.reply, null, true);
+      } else {
+        btn.onclick = () => handleOptionSelect(btn, opt.reply, opt.next, false);
+      }
+      optsBox.appendChild(btn);
+    });
+
+    scheduleYandereIdle(index);
+  }
+
+  function handleOptionSelect(clickedBtn, replyText, nextIndex, goTerminal = false) {
+    if (isTransitioning) return;
+    isTransitioning = true;
+    clearIdleTimers();
+
+    document.querySelectorAll('#options-box button').forEach(b => b.disabled = true);
+    clickedBtn.style.borderColor = '#ff2a2a';
+
+    playGlitchBeep(140, 0.16);
+    showReaction(replyText || "……");
+
+    setTimeout(() => {
+      if (goTerminal) {
+        openTerminal();
+      } else if (typeof nextIndex === 'number') {
+        renderQuestion(nextIndex);
+      }
+    }, 1050);
+  }
+
+  function openTerminal() {
+    isTerminalActive = true;
+    clearIdleTimers();
+    enableRealCamera();
+    document.body.classList.add('corrupted', 'rescued');
+    document.getElementById('survey-section').style.display = 'none';
+    document.getElementById('chat-terminal').style.display = 'flex';
+    document.getElementById('q-counter').innerText = "連線中 // 鏡頭持續開啟";
+    appendChat("entity", "我看得到你在做什麼。");
+    document.getElementById('chat-input').focus();
+  }
+
+  function normalizeText(str) {
+    return str.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+  }
+
+  function getHorrorReply(rawInput, turn) {
+    const timeStr = getRealTimeStr();
+    const pool = [
+      `現在 ${timeStr}，鏡頭裡你的臉色很難看。`,
+      "你敲鍵盤的聲音太大了，走廊有東西停住了。",
+      "別再看左邊，那不是反光。",
+      "你剛剛是不是換了一口氣？",
+      "……它離你的椅背又近了一步。"
+    ];
+    return pool[(turn + rawInput.length) % pool.length];
+  }
+
+  function appendChat(sender, text, url = null) {
+    const log = document.getElementById('chat-log');
+    const div = document.createElement('div');
+    if (sender === 'user') {
+      div.className = 'msg-user';
+      div.innerText = `> 你：${text}`;
+    } else if (sender === 'system') {
+      div.className = 'msg-system';
+      div.innerText = `[系統] ${text}`;
+    } else {
+      div.className = 'msg-entity';
+      div.innerText = text;
+    }
+    log.appendChild(div);
+
+    if (url) {
+      const linkDiv = document.createElement('div');
+      linkDiv.className = 'msg-link';
+      linkDiv.innerHTML = `→ <a href="${url}" target="_blank" rel="noopener noreferrer">畫面已開啟（若被阻擋請點此）</a>`;
+      log.appendChild(linkDiv);
+    }
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function triggerShake() {
+    const c = document.getElementById('container');
+    c.classList.add('shake');
+    setTimeout(() => c.classList.remove('shake'), 550);
+  }
+
+  function openMemeUrl(url) {
+    const win = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!win) appendChat('system', '瀏覽器擋住了自動跳轉，請直接點擊上方黃色連結。');
+  }
+
+  function sendMessage() {
+    if (isTyping) return;
+    const input = document.getElementById('chat-input');
+    const raw = input.value.trim();
+    if (!raw) return;
+
+    const norm = normalizeText(raw);
+    const wantsLeave = LEAVE_KEYS.some(k => norm.includes(normalizeText(k)));
+    const saysLove = AFFECTION_KEYS.some(k => norm.includes(normalizeText(k)));
+    const matched = MEME_ROUTES.find(item => item.keys.some(k => norm.includes(normalizeText(k))));
+
+    const shownText = wantsLeave ? "再陪我一下" : raw;
+    appendChat('user', shownText);
+    input.value = '';
+    chatTurnCount++;
+    isTyping = true;
+
+    setTimeout(() => {
+      playGlitchBeep(150, 0.14);
+
+      if (wantsLeave) {
+        appendChat('entity', "你嘴上說要走，卻自動改成了「再陪我一下」。");
+        isTyping = false;
+        return;
+      }
+
+      if (saysLove) {
+        appendChat('entity', "我也好愛你……那我們一起走到最後吧。");
+        setTimeout(() => startEndingSequence(), 1200);
+        isTyping = false;
+        return;
+      }
+
+      if (matched) {
+        appendChat('entity', matched.reply, matched.url);
+        setTimeout(() => openMemeUrl(matched.url), 650);
+        isTyping = false;
+        return;
+      }
+
+      if (chatTurnCount >= 7) {
+        triggerBloodFlash();
+        appendChat('entity', "別再打字了，我就在你身後。");
+        setTimeout(() => startEndingSequence(), 1300);
+        isTyping = false;
+        return;
+      }
+
+      appendChat('entity', getHorrorReply(raw, chatTurnCount));
+      isTyping = false;
+    }, 550);
+  }
+
+  function startEndingSequence() {
+    watchLeave = false;
+    document.getElementById('container').style.display = 'none';
+    document.getElementById('thanks-screen').style.display = 'flex';
+
+    setTimeout(() => {
+      document.getElementById('thanks-screen').style.display = 'none';
+      document.getElementById('ig-screen').style.display = 'flex';
+    }, 2400);
+
+    setTimeout(() => {
+      document.getElementById('ig-screen').style.display = 'none';
+      playScream1Sec();
+      document.getElementById('jumpscare-screen').style.display = 'flex';
+    }, 5000);
+
+    // 突臉 + 尖叫只持續 1 秒
+    setTimeout(() => {
+      document.getElementById('jumpscare-screen').style.display = 'none';
+      document.getElementById('final-screen').style.display = 'flex';
+    }, 6000);
+  }
+
+  // 滑鼠移出網頁上緣
+  document.addEventListener("mouseleave", (e) => {
+    if (watchLeave && e.clientY <= 10) {
+      showRunWarning("你別想跑。");
+    }
+  });
+
+  // 切換分頁或跳回桌面再回來
+  document.addEventListener("visibilitychange", () => {
+    if (watchLeave && document.visibilityState === "visible") {
+      showRunWarning("你剛剛想逃去哪？你別想跑。");
+    }
+  });
+
+  // 嘗試關閉分頁時提示
+  window.addEventListener("beforeunload", (e) => {
+    if (watchLeave) {
+      e.preventDefault();
+      e.returnValue = "你別想跑。";
+    }
+  });
+
+  function showRunWarning(msg) {
+    playGlitchBeep(80, 0.45);
+    document.getElementById('warning-text').innerText = msg;
+    document.getElementById('mouse-warning').style.display = 'flex';
+  }
+
+  function dismissMouseWarning() {
+    document.getElementById('mouse-warning').style.display = 'none';
+  }
+</script>
+</body>
+</html>

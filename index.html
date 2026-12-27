@@ -6,35 +6,48 @@
 <title>瀏覽器異常與使用者行為安全評估</title>
 <style>
   :root {
-    --bg: #f4f5f7;
-    --card: #ffffff;
+    --bg-r: 244;
+    --bg-g: 245;
+    --bg-b: 247;
+    --card: rgba(255, 255, 255, 0.94);
     --text: #1f2937;
     --border: #d1d5db;
     --accent: #2563eb;
   }
 
+  body.blood-flash {
+    animation: bloodFlash 0.55s steps(2, end) 2;
+  }
+
+  @keyframes bloodFlash {
+    0% { background-color: #7f0000 !important; }
+    50% { background-color: #050000 !important; }
+    100% { background-color: #260000 !important; }
+  }
+
   body.corrupted {
-    --bg: #050505;
-    --card: #0d0d0d;
-    --text: #ff2a2a;
-    --border: #5c0000;
-    --accent: #b91c1c;
+    --card: rgba(12, 4, 4, 0.92);
+    --text: #ff2e2e;
+    --border: #6b0000;
+    --accent: #dc2626;
     font-family: "Courier New", Courier, monospace !important;
   }
 
   body.rescued {
-    --bg: #eef2ff;
-    --card: #ffffff;
-    --text: #1e3a8a;
-    --border: #93c5fd;
-    --accent: #2563eb;
+    --bg-r: 24;
+    --bg-g: 6;
+    --bg-b: 10;
+    --card: rgba(20, 4, 8, 0.94);
+    --text: #ff6b8b;
+    --border: #9f1239;
+    --accent: #e11d48;
   }
 
-  * { box-sizing: border-box; transition: background-color 0.6s, color 0.6s; }
+  * { box-sizing: border-box; transition: background-color 1.2s ease, color 0.45s ease, border-color 0.45s ease; }
 
   body {
     margin: 0;
-    background-color: var(--bg);
+    background-color: rgb(var(--bg-r), var(--bg-g), var(--bg-b));
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft JhengHei", sans-serif;
     display: flex;
@@ -48,61 +61,79 @@
   body.corrupted::after {
     content: "";
     position: fixed;
-    top: 0; left: 0; width: 100vw; height: 100vh;
-    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%);
-    background-size: 100% 4px;
+    inset: 0;
+    background:
+      radial-gradient(circle at center, transparent 42%, rgba(0, 0, 0, 0.78) 100%),
+      linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.42) 50%);
+    background-size: 100% 100%, 100% 4px;
     pointer-events: none;
-    z-index: 999;
+    z-index: 990;
   }
 
   #container {
-    width: 90%;
-    max-width: 620px;
+    width: 92%;
+    max-width: 640px;
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 36px;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    border-radius: 10px;
+    padding: 34px;
+    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.25);
     position: relative;
+    z-index: 10;
   }
 
   #progress-bar-wrap {
     width: 100%;
     height: 6px;
-    background: #e5e7eb;
+    background: rgba(148, 163, 184, 0.35);
     border-radius: 3px;
-    margin-bottom: 22px;
+    margin-bottom: 20px;
     overflow: hidden;
   }
-
-  body.corrupted #progress-bar-wrap { background: #2a0000; }
 
   #progress-bar {
     height: 100%;
     width: 0%;
     background: var(--accent);
-    transition: width 0.4s ease;
+    transition: width 0.45s ease;
   }
 
   #header-meta {
     font-size: 12px;
-    opacity: 0.65;
+    opacity: 0.72;
     margin-bottom: 12px;
     display: flex;
     justify-content: space-between;
+    gap: 12px;
   }
 
   h2 {
     font-size: 20px;
-    line-height: 1.6;
-    margin-bottom: 24px;
+    line-height: 1.65;
+    margin-bottom: 14px;
     font-weight: 600;
+    white-space: pre-line;
+  }
+
+  #reaction-line {
+    min-height: 28px;
+    margin-bottom: 18px;
+    font-size: 14px;
+    color: #ff4d4d;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+
+  #reaction-line.show {
+    opacity: 1;
+    transform: translateY(0);
   }
 
   .options {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 11px;
   }
 
   button {
@@ -116,13 +147,14 @@
     cursor: pointer;
   }
 
-  button:hover {
+  button:hover:not(:disabled) {
     border-color: var(--accent);
-    background: rgba(37, 99, 235, 0.06);
+    background: rgba(220, 38, 38, 0.12);
   }
 
-  body.corrupted button:hover {
-    background: rgba(255, 42, 42, 0.16);
+  button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
 
   #chat-terminal {
@@ -132,13 +164,13 @@
   }
 
   #chat-log {
-    height: 250px;
+    height: 260px;
     overflow-y: auto;
     border: 1px solid var(--border);
     padding: 14px;
     font-size: 15px;
     line-height: 1.65;
-    background: rgba(0, 0, 0, 0.55);
+    background: rgba(0, 0, 0, 0.72);
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -146,8 +178,8 @@
   }
 
   .msg-entity { color: #ff3b3b; letter-spacing: 0.5px; }
-  .msg-user { color: #9ca3af; }
-  .msg-system { color: #38bdf8; }
+  .msg-user { color: #fda4af; }
+  .msg-system { color: #fb7185; }
   .msg-link a { color: #facc15; text-decoration: underline; }
 
   #chat-input-wrap {
@@ -158,16 +190,12 @@
   #chat-input {
     flex: 1;
     background: #000;
-    border: 1px solid #5c0000;
+    border: 1px solid #6b0000;
     color: #fff;
     padding: 12px;
     font-size: 15px;
     font-family: inherit;
     outline: none;
-  }
-
-  #chat-input:focus {
-    border-color: #ff2a2a;
   }
 
   #chat-send {
@@ -177,111 +205,166 @@
     color: #ff2a2a;
   }
 
-  /* 感謝遊玩結尾卡片 */
-  #credits-box {
-    display: none;
-    margin-top: 16px;
-    padding-top: 18px;
-    border-top: 1px dashed var(--border);
-    text-align: center;
-    animation: fadeIn 1s ease;
-  }
-
-  #credits-box h3 {
-    margin: 0 0 8px 0;
-    font-size: 20px;
-    letter-spacing: 2px;
-  }
-
-  #credits-box p {
-    margin: 4px 0 14px 0;
-    font-size: 15px;
-     opacity: 0.85; 
-  }
-
-  #credits-box a {
-    color: inherit;
-    text-decoration: underline;
-    font-weight: bold;
-  }
-
-  #replay-btn {
-    text-align: center;
-    padding: 10px 20px;
-    font-size: 14px;
-    display: inline-block;
-  }
-
-  @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  #fake-cam {
+  #cam-box {
     display: none;
     position: fixed;
-    top: 20px;
-    right: 20px;
-    background: #111;
-    color: #fff;
+    top: 16px;
+    right: 16px;
+    width: 210px;
+    aspect-ratio: 4 / 3;
+    background: #070707;
     border: 1px solid #ff2a2a;
-    padding: 10px 16px;
-    font-family: monospace;
-    font-size: 13px;
-    border-radius: 4px;
-    z-index: 1000;
+    border-radius: 6px;
+    overflow: hidden;
+    z-index: 1005;
+    box-shadow: 0 0 24px rgba(255, 0, 0, 0.25);
+  }
+
+  #cam-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+    filter: grayscale(1) contrast(1.65) brightness(0.72);
+    display: none;
+  }
+
+  #cam-fallback {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     align-items: center;
-    gap: 10px;
+    gap: 6px;
+    font-family: monospace;
+    font-size: 11px;
+    color: #fca5a5;
+    padding: 8px;
+    text-align: center;
   }
 
-  .rec-dot {
-    width: 10px;
-    height: 10px;
-    background: #ff2a2a;
-    border-radius: 50%;
-    animation: blink 1s infinite;
+  #cam-hud {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 7px 8px;
+    font-family: monospace;
+    font-size: 10px;
+    color: #ff4d4d;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(255, 0, 0, 0.04) 0px,
+      rgba(255, 0, 0, 0.04) 1px,
+      transparent 1px,
+      transparent 3px
+    );
   }
 
-  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+  .cam-top { display: flex; justify-content: space-between; align-items: center; }
+  .rec-dot { width: 8px; height: 8px; background: #ff2a2a; border-radius: 50%; animation: blink 1s infinite; }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.15; } }
 
-  #jumpscare-overlay {
+  .full-screen {
     display: none;
     position: fixed;
-    top: 0; left: 0; width: 100vw; height: 100vh;
-    background: #000;
-    color: #ff2a2a;
+    inset: 0;
+    background: #050002;
+    color: #ff2e4c;
     z-index: 2000;
     justify-content: center;
     align-items: center;
     flex-direction: column;
     text-align: center;
-    padding: 20px;
-    font-family: monospace;
+    padding: 28px;
+    gap: 18px;
   }
 
-  .shake {
-    animation: shake 0.25s infinite;
+  .full-screen h1 {
+    font-size: clamp(34px, 7vw, 68px);
+    margin: 0;
+    letter-spacing: 4px;
   }
 
+  .full-screen a {
+    color: #fda4af;
+    font-size: 24px;
+    text-decoration: underline;
+    font-weight: bold;
+  }
+
+  .full-screen button {
+    text-align: center;
+    border-color: #ff2e4c;
+    color: #ff2e4c;
+    padding: 12px 24px;
+  }
+
+  #jumpscare-screen {
+    background: #000;
+    z-index: 3000;
+  }
+
+  #jumpscare-face {
+    font-size: clamp(72px, 22vw, 180px);
+    line-height: 1;
+    color: #ff002b;
+    text-shadow: 0 0 36px rgba(255, 0, 43, 0.9);
+  }
+
+  .shake { animation: shake 0.22s infinite; }
   @keyframes shake {
-    0% { transform: translate(2px, 1px); }
-    25% { transform: translate(-2px, -1px); }
-    50% { transform: translate(2px, -2px); }
-    75% { transform: translate(-1px, 2px); }
+    0% { transform: translate(3px, 1px); }
+    25% { transform: translate(-3px, -2px); }
+    50% { transform: translate(2px, -3px); }
+    75% { transform: translate(-2px, 2px); }
     100% { transform: translate(1px, -1px); }
   }
 </style>
 </head>
 <body>
 
-<div id="fake-cam">
-  <div class="rec-dot"></div>
-  <span>CAM_01 & MIC_IN REC</span>
+<div id="cam-box">
+  <video id="cam-video" autoplay playsinline muted></video>
+  <div id="cam-fallback">
+    <span>NO SIGNAL // 權限未開</span>
+    <span>鏡頭仍持續嘗試連線</span>
+  </div>
+  <div id="cam-hud">
+    <div class="cam-top">
+      <span style="display:flex;align-items:center;gap:5px;"><span class="rec-dot"></span>REC</span>
+      <span id="cam-mode">CAM_01</span>
+    </div>
+    <div id="cam-time">00:00:00</div>
+  </div>
 </div>
 
-<div id="jumpscare-overlay" onclick="dismissWarning()">
-  <h1 id="warning-text">我說過，不要離開這個畫面。</h1>
-  <p style="color:#888; margin-top:16px;">（點擊任意處繼續）</p>
+<div id="mouse-warning" class="full-screen" onclick="dismissMouseWarning()">
+  <h1 id="warning-text">現在關掉網頁，它就會失去螢幕的阻隔。</h1>
+  <p style="color:#888; margin:0;">（點擊任意處繼續）</p>
+</div>
+
+<div id="thanks-screen" class="full-screen">
+  <h1>感謝遊玩</h1>
+  <p style="color:#fda4af; margin:0;">你答應過要陪我到最後的。</p>
+</div>
+
+<div id="ig-screen" class="full-screen">
+  <h1>我的哀居</h1>
+  <a href="https://www.instagram.com/bs._.tract/" target="_blank" rel="noopener noreferrer">IG: bs._.tract</a>
+</div>
+
+<div id="jumpscare-screen" class="full-screen shake">
+  <div id="jumpscare-face">◉_◉</div>
+  <h1 style="color:#ff002b;">別想逃了。</h1>
+</div>
+
+<div id="final-screen" class="full-screen">
+  <h1>真的結束了啦：）</h1>
+  <button onclick="location.reload()">再陪我一次</button>
 </div>
 
 <div id="container">
@@ -292,7 +375,8 @@
   </div>
 
   <div id="survey-section">
-    <h2 id="question-text">瀏覽器異常與使用者行為安全評估<br><span style="font-size:14px; font-weight:normal; opacity:0.7;">本問卷共 10 題，用於檢測當前終端環境安全性。請如實作答，中途請勿關閉視窗。</span></h2>
+    <h2 id="question-text">瀏覽器異常與使用者行為安全評估<br><span style="font-size:14px; font-weight:normal; opacity:0.75;">共 12 題。每一步都會留下紀錄，別隨便停下來。</span></h2>
+    <div id="reaction-line"></div>
     <div class="options" id="options-box">
       <button onclick="startSurvey()">開始進行評估</button>
     </div>
@@ -301,26 +385,27 @@
   <div id="chat-terminal">
     <div id="chat-log"></div>
     <div id="chat-input-wrap">
-      <input type="text" id="chat-input" placeholder="在這裡輸入文字..." autocomplete="off" onkeydown="if(event.key==='Enter') sendMessage()">
+      <input type="text" id="chat-input" placeholder="自動連線中，你也可以留下一句話..." autocomplete="off" onkeydown="if(event.key==='Enter') sendMessage()">
       <button id="chat-send" onclick="sendMessage()">傳送</button>
-    </div>
-    <!-- 感謝遊玩與作者資訊 -->
-    <div id="credits-box">
-      <h3>感謝遊玩</h3>
-      <p><a href="https://www.instagram.com/bs._.tract/" target="_blank" rel="noopener noreferrer">IG:bs._.tract</a></p>
-      <button id="replay-btn" onclick="location.reload()">重新開始</button>
     </div>
   </div>
 </div>
 
 <script>
   let currentStep = 0;
-  let watchTabSwitch = false;
   let watchMouseLeave = false;
   let audioCtx = null;
-  let droneOsc = null;
-  let chatTurnCount = 0;
+  let droneGain = null;
   let isTyping = false;
+  let isTransitioning = false;
+  let isTerminalActive = false;
+  let idleTimers = [];
+  let autoChatTimers = [];
+  let cameraStream = null;
+  let cameraEnabled = false;
+
+  const AFFECTION_KEYS = ["我愛你", "愛你", "留下來", "留下来", "不走", "陪你", "想你", "喜歡你", "喜欢你", "stay", "love"];
+  const LEAVE_KEYS = ["離開", "离开", "走開", "走开", "退出", "逃離", "逃离", "關掉", "关掉", "exit", "escape", "bye", "666"];
 
   function getRealTimeStr() {
     const now = new Date();
@@ -332,27 +417,87 @@
 
   function getDeviceType() {
     const ua = navigator.userAgent;
-    if (/Mobile|Android|iPhone/i.test(ua)) return "手機/平板";
-    if (/Mac/i.test(ua)) return "Mac 電腦";
-    if (/Windows/i.test(ua)) return "Windows 電腦";
+    if (/Mobile|Android|iPhone|iPad/i.test(ua)) return "行動裝置";
+    if (/Mac/i.test(ua)) return "Mac";
+    if (/Windows/i.test(ua)) return "Windows";
     return "未知終端";
   }
 
+  function updateCamClock() {
+    const now = new Date();
+    const el = document.getElementById('cam-time');
+    if (el) el.innerText = now.toTimeString().split(' ')[0];
+  }
+  setInterval(updateCamClock, 1000);
+  updateCamClock();
+
+  function applyDarknessProgression(stepIndex, total) {
+    const ratio = Math.min(1, stepIndex / Math.max(1, total - 1));
+    const r = Math.round(244 * (1 - ratio) + 8 * ratio);
+    const g = Math.round(245 * (1 - ratio) + 6 * ratio);
+    const b = Math.round(247 * (1 - ratio) + 6 * ratio);
+    document.documentElement.style.setProperty('--bg-r', r);
+    document.documentElement.style.setProperty('--bg-g', g);
+    document.documentElement.style.setProperty('--bg-b', b);
+  }
+
+  function triggerBloodFlash() {
+    document.body.classList.add('corrupted', 'blood-flash');
+    triggerShake();
+    playGlitchBeep(62, 0.7);
+    setTimeout(() => document.body.classList.remove('blood-flash'), 1200);
+  }
+
+  async function enableRealCamera() {
+    const box = document.getElementById('cam-box');
+    const video = document.getElementById('cam-video');
+    const fallback = document.getElementById('cam-fallback');
+    const mode = document.getElementById('cam-mode');
+    box.style.display = 'block';
+
+    if (cameraEnabled && cameraStream) {
+      video.srcObject = cameraStream;
+      video.style.display = 'block';
+      fallback.style.display = 'none';
+      return;
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      mode.innerText = 'SIM_CAM';
+      return;
+    }
+
+    try {
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user' },
+        audio: false
+      });
+      cameraEnabled = true;
+      video.srcObject = cameraStream;
+      video.style.display = 'block';
+      fallback.style.display = 'none';
+      mode.innerText = 'LIVE_CAM';
+    } catch (err) {
+      mode.innerText = 'DENIED';
+      fallback.innerHTML = '<span>鏡頭被你擋住了</span><span>但我還是看得見你</span>';
+    }
+  }
+
   function initHorrorAudio() {
+    if (audioCtx) return;
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    droneOsc = audioCtx.createOscillator();
-    const gainNode = audioCtx.createGain();
-    droneOsc.type = 'sawtooth';
-    droneOsc.frequency.setValueAtTime(48, audioCtx.currentTime);
+    const osc = audioCtx.createOscillator();
+    droneGain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(46, audioCtx.currentTime);
     const filter = audioCtx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(120, audioCtx.currentTime);
-    gainNode.gain.setValueAtTime(0.01, audioCtx.currentTime);
-    droneOsc.connect(filter);
-    filter.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
-    droneOsc.start();
-    window.droneGain = gainNode;
+    filter.frequency.setValueAtTime(135, audioCtx.currentTime);
+    droneGain.gain.setValueAtTime(0.015, audioCtx.currentTime);
+    osc.connect(filter);
+    filter.connect(droneGain);
+    droneGain.connect(audioCtx.destination);
+    osc.start();
   }
 
   function playGlitchBeep(freq = 180, duration = 0.15) {
@@ -369,67 +514,158 @@
     osc.stop(audioCtx.currentTime + duration);
   }
 
+  function clearIdleTimers() {
+    idleTimers.forEach(id => clearTimeout(id));
+    idleTimers = [];
+  }
+
+  // 第 3 題起：病嬌靜置偵測
+  function scheduleYandereIdle(stepIndex) {
+    clearIdleTimers();
+    if (isTerminalActive || stepIndex < 2) return;
+
+    const t1 = setTimeout(() => {
+      if (isTerminalActive || isTransitioning) return;
+      document.body.classList.add('corrupted');
+      triggerShake();
+      playGlitchBeep(95, 0.3);
+      showReaction("你不是這麼安靜的人。");
+
+      const t2 = setTimeout(() => {
+        if (isTerminalActive || isTransitioning) return;
+        playGlitchBeep(125, 0.35);
+        showReaction("怎麼不理我……是不是想偷偷跑掉？");
+
+        const t3 = setTimeout(() => {
+          if (isTerminalActive || isTransitioning) return;
+          const firstBtn = document.querySelector('#options-box button');
+          if (firstBtn) {
+            showReaction("沒關係，我幫你選好了。");
+            firstBtn.click();
+          }
+        }, 4200);
+        idleTimers.push(t3);
+      }, 3600);
+      idleTimers.push(t2);
+    }, 3800);
+
+    idleTimers.push(t1);
+  }
+
+  ['pointerdown', 'pointermove', 'keydown'].forEach(ev => {
+    document.addEventListener(ev, () => {
+      if (!isTerminalActive && currentStep >= 2) {
+        scheduleYandereIdle(currentStep);
+      }
+    }, { passive: true });
+  });
+
+  function showReaction(text) {
+    const el = document.getElementById('reaction-line');
+    el.innerText = text;
+    el.classList.add('show');
+  }
+
   const questions = [
     {
-      q: "第 1 題：請問你目前使用的設備類型是？",
-      opts: [{ text: "桌上型電腦 / 筆記型電腦", next: 1 }, { text: "手機 / 平板裝置", next: 1 }]
+      q: "1. 你現在用的是哪種裝置？",
+      opts: [
+        { text: "電腦", reply: "螢幕距離剛好，方便看清你的表情。", next: 1 },
+        { text: "手機 / 平板", reply: "拿這麼近，反光裡連你的呼吸都看得見。", next: 1 }
+      ]
     },
     {
-      q: "第 2 題：你目前身處的環境光線如何？",
-      opts: [{ text: "明亮（室內主燈已開啟）", next: 2 }, { text: "昏暗（僅有螢幕光或微弱光源）", next: 2 }]
+      q: "2. 房間裡的燈開著嗎？",
+      opts: [
+        { text: "有開燈", reply: "燈光只照得到前面，你身後還是黑的。", next: 2 },
+        { text: "關著，只有螢幕亮", reply: "很好，這樣我比較容易對焦。", next: 2 }
+      ]
     },
     {
-      q: "第 3 題：在過去 24 小時內，你是否曾感覺滑鼠游標出現輕微延遲，或網頁載入異常？",
-      opts: [{ text: "是，偶爾會有這種感覺", next: 3 }, { text: "否，一切完全正常", next: 3 }]
+      q: "3. 剛剛游標有沒有頓一下？",
+      opts: [
+        { text: "有", reply: "是我牽著你的手，別掙扎。", next: 3 },
+        { text: "沒感覺", reply: "你只是習慣被我獨占了。", next: 3 }
+      ]
     },
     {
-      q: () => `第 4 題：系統偵測到你當地的真實時間是【${getRealTimeStr()}】。在這個時間點，你通常是一個人在房間裡嗎？`,
-      opts: [{ text: "是，我現在是一個人", next: 4 }, { text: "不是，旁邊還有其他人", action: "lieCheck" }]
+      q: () => `4. 現在 ${getRealTimeStr()}，房間裡只有你？`,
+      opts: [
+        { text: "只有我", reply: "錯，還有我一直陪著你。", next: 4 },
+        { text: "還有別人", reply: "那我會讓他們都離開，只剩你。", next: 4 }
+      ]
     },
     {
-       q: "第 5 題：你是否完全信任你正在使用的這台裝置，沒有在背景執行未經授權的程式？", 
-      opts: [{ text: "我完全信任", next: 5 }, { text: "我不信任", action: "dodgeButton" }]
+      q: "5. 你信得過這台裝置嗎？",
+      opts: [
+        { text: "信", reply: "乖，只要你信我就夠了。", next: 5 },
+        { text: "不信", action: "dodgeButton" }
+      ]
     },
     {
-      q: "第 6 題：接下來的校準需要你的全神貫注。請承諾在評估結束前，絕對不要切換分頁或離開這個視窗。",
-      opts: [{ text: "我承諾不會離開", action: "enableTabTrap" }]
+      q: "6. 視線停在正中央，別往旁邊瞄。",
+      opts: [
+        { text: "好，我盯著", reply: "真聽話，我就喜歡你這樣。", next: 6 }
+      ]
     },
     {
-      q: () => `第 7 題：已確認你的設備為【${getDeviceType()}】。為了驗證操作者身份，系統已強制開啟微表情與環境音採樣。`,
+      q: () => `7. ${getDeviceType()} 已鎖定，開啟即時鏡頭比對。`,
       onEnter: () => {
-        document.getElementById('fake-cam').style.display = 'flex';
-        if (window.droneGain) window.droneGain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        enableRealCamera();
+        if (droneGain && audioCtx) droneGain.gain.setValueAtTime(0.08, audioCtx.currentTime);
         playGlitchBeep(120, 0.3);
       },
-      opts: [{ text: "繼續評估", next: 7 }]
+      opts: [
+        { text: "看到畫面了", reply: "對，這樣我就再也不會弄丟你。", next: 7 },
+        { text: "不想開鏡頭", reply: "關掉預覽也沒用，鏡頭一直開著。", next: 7 }
+      ]
     },
     {
-       q: "第 8 題：攝影機畫面有點暗。請將螢幕亮度調高一點，我們看不清楚站在你【右後方】那個輪廓的臉。", 
+      q: "8. 畫面突然變紅了——你右邊那是誰？",
       onEnter: () => {
-        document.body.classList.add('corrupted');
-        document.title = "不要回頭";
-        playGlitchBeep(90, 0.4);
+        triggerBloodFlash();
+        document.title = "別回頭";
       },
-      opts: [{ text: "我後面根本沒有人", next: 8 }, { text: "……（不敢回頭）", next: 8 }]
+      opts: [
+        { text: "沒人", reply: "嗯，只有我抱著你。", next: 8 },
+        { text: "不敢看", reply: "聰明，閉上眼也能感覺到我。", next: 8 }
+      ]
     },
     {
-      q: "第 9 題：它發現你已經察覺到了。現在，你是不是正想把滑鼠移到右上角，直接按「X」關閉這個網頁？",
+      q: "9. 滑鼠是不是想往右上角摸了？",
       onEnter: () => {
         watchMouseLeave = true;
-        if (window.droneGain) window.droneGain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        if (droneGain && audioCtx) droneGain.gain.setValueAtTime(0.14, audioCtx.currentTime);
       },
-      opts: [{ text: "是，我要關掉視窗", next: 9 }, { text: "否，我繼續留下來", next: 9 }]
+      opts: [
+        { text: "想關掉", reply: "關不掉的，我們還要在一起很久。", next: 9 },
+        { text: "撐著", reply: "手心流汗了嗎？我幫你擦。", next: 9 }
+      ]
     },
     {
-      q: "問卷結束了。但你的螢幕還亮著。\n在它徹底接管之前，你還有最後幾句話可以輸入。",
+      q: "10. 鏡頭裡的你，剛剛是不是笑了一下？",
+      opts: [
+        { text: "沒有", reply: "明明有，你心裡其實很開心。", next: 10 },
+        { text: "只是覺得好笑", reply: "笑吧，只要你只對我笑。", next: 10 }
+      ]
+    },
+    {
+      q: "11. 門鎖有扣好嗎？",
+      opts: [
+        { text: "有", reply: "太好了，誰都進不來打擾我們。", next: 11 },
+        { text: "不知道", reply: "那別去確認了，待在這裡就好。", next: 11 }
+      ]
+    },
+    {
+      q: "12. 評估結束。準備進入自動連線終端機。",
       onEnter: () => {
-        watchTabSwitch = false;
         watchMouseLeave = false;
+        triggerBloodFlash();
         document.title = "我在看你";
-        triggerShake();
-        playGlitchBeep(60, 0.9);
       },
-      opts: [{ text: "[ 進入終端機連線 ]", action: "openTerminal" }]
+      opts: [
+        { text: "[ 進入自動連線 ]", reply: "來吧，鏡頭會一直開著陪你。", action: "openTerminal" }
+      ]
     }
   ];
 
@@ -440,12 +676,19 @@
 
   function renderQuestion(index) {
     currentStep = index;
+    isTransitioning = false;
+    applyDarknessProgression(index, questions.length);
+
     const data = questions[index];
     if (data.onEnter) data.onEnter();
 
     document.getElementById('q-counter').innerText = `進度：${index + 1} / ${questions.length}`;
     document.getElementById('progress-bar').style.width = `${((index + 1) / questions.length) * 100}%`;
     document.getElementById('question-text').innerText = typeof data.q === 'function' ? data.q() : data.q;
+
+    const reaction = document.getElementById('reaction-line');
+    reaction.classList.remove('show');
+    reaction.innerText = '';
 
     const optsBox = document.getElementById('options-box');
     optsBox.innerHTML = '';
@@ -455,213 +698,86 @@
       btn.innerText = opt.text;
 
       if (opt.action === "dodgeButton") {
+        let dodged = false;
         btn.onmouseover = () => {
-          playGlitchBeep(300, 0.08);
-          btn.innerText = "我無條件信任";
+          if (dodged) return;
+          dodged = true;
+          playGlitchBeep(310, 0.08);
+          btn.innerText = "算了，我信";
           btn.style.color = "#ff2a2a";
-          btn.onclick = () => renderQuestion(5);
         };
-      } else if (opt.action === "lieCheck") {
-        btn.onclick = () => {
-          playGlitchBeep(110, 0.4);
-          btn.innerText = "麥克風沒錄到第二個人的呼吸聲。別說謊。";
-          btn.style.color = "#ff2a2a";
-          setTimeout(() => renderQuestion(4), 1400);
-        };
-      } else if (opt.action === "enableTabTrap") {
-        btn.onclick = () => { watchTabSwitch = true; renderQuestion(6); };
+        btn.onclick = () => handleOptionSelect(btn, "連按鈕都怕我了。", 5);
       } else if (opt.action === "openTerminal") {
-        btn.onclick = () => {
-          document.getElementById('survey-section').style.display = 'none';
-          document.getElementById('chat-terminal').style.display = 'flex';
-          document.getElementById('q-counter').innerText = "連線中 // 無法中斷";
-          appendChat("entity", "我看得見你打字的樣子。說吧，你想講什麼？");
-          document.getElementById('chat-input').focus();
-        };
+        btn.onclick = () => handleOptionSelect(btn, opt.reply, null, true);
       } else {
-        btn.onclick = () => renderQuestion(opt.next);
+        btn.onclick = () => handleOptionSelect(btn, opt.reply, opt.next, false);
       }
       optsBox.appendChild(btn);
     });
+
+    scheduleYandereIdle(index);
+  }
+
+  function handleOptionSelect(clickedBtn, replyText, nextIndex, goTerminal = false) {
+    if (isTransitioning) return;
+    isTransitioning = true;
+    clearIdleTimers();
+
+    document.querySelectorAll('#options-box button').forEach(b => b.disabled = true);
+    clickedBtn.style.borderColor = '#ff2a2a';
+
+    playGlitchBeep(140, 0.16);
+    showReaction(replyText || "……");
+
+    setTimeout(() => {
+      if (goTerminal) {
+        openTerminal();
+      } else if (typeof nextIndex === 'number') {
+        renderQuestion(nextIndex);
+      }
+    }, 1050);
+  }
+
+  function openTerminal() {
+    isTerminalActive = true;
+    clearIdleTimers();
+    enableRealCamera();
+    document.body.classList.add('corrupted', 'rescued');
+    document.getElementById('survey-section').style.display = 'none';
+    document.getElementById('chat-terminal').style.display = 'flex';
+    document.getElementById('q-counter').innerText = "自動連線中 // 鏡頭持續開啟";
+
+    const script = [
+      { delay: 400, text: "鏡頭一直開著喔，別想遮住。" },
+      { delay: 2200, text: "你剛剛的每個停頓，我都記下來了。" },
+      { delay: 4300, text: "只要你說「我愛你」或「留下來」，我就放你去看最後的畫面。" },
+      { delay: 6500, text: "……好吧，不用你說了，我幫你完成吧。" }
+    ];
+
+    autoChatTimers.forEach(id => clearTimeout(id));
+    autoChatTimers = [];
+
+    script.forEach(item => {
+      const id = setTimeout(() => {
+        playGlitchBeep(150, 0.12);
+        appendChat("entity", item.text);
+      }, item.delay);
+      autoChatTimers.push(id);
+    });
+
+    const endId = setTimeout(() => {
+      startEndingSequence();
+    }, 8800);
+    autoChatTimers.push(endId);
+
+    document.getElementById('chat-input').focus();
   }
 
   function normalizeText(str) {
-    return str
-      .toLowerCase()
-      .replace(/[\s\p{P}\p{S}]+/gu, '');
+    return str.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
   }
 
-  const MEME_ROUTES = [
-    {
-      reply: "……你居然敢在這種時候放這首歌。",
-      url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-      keys: [
-        "rickroll", "rick", "astley", "nevergonnagiveyouup", "giveyouup", "letmedown",
-        "瑞克搖", "瑞克", "リックロール", "릭롤", "リクロール", "rickrolled"
-      ]
-    },
-    {
-      reply: "67。你自己看吧。",
-      url: "https://www.youtube.com/results?search_query=67+meme",
-      keys: ["67", "sixseven", "sixsevenmeme", "六七"]
-    },
-    {
-      reply: "……門外好像真的開始開派對了。",
-      url: "https://www.youtube.com/results?search_query=%E5%B1%81%E7%9C%BC%E6%B4%BE%E5%B0%8D",
-      keys: ["屁眼派對", "屁眼", "肛門派對", "assparty", "ケツパーティー", "尻パーティ"]
-    },
-    {
-      reply: "咚、咚、咚……這不是敲門聲，是打鼓聲。",
-      url: "https://www.youtube.com/results?search_query=%E7%9B%A7%E5%AA%BD%E5%AA%BD+%E6%89%93%E9%BC%93",
-      keys: ["盧媽媽打鼓", "盧媽媽", "卢妈妈打鼓", "卢妈妈", "打鼓", "lushuyen"]
-    },
-    {
-      reply: "現在道歉也來不及了。",
-      url: "https://www.youtube.com/results?search_query=%E6%88%91%E6%9C%80%E8%A8%8E%E5%8E%AD%E4%BA%8B%E5%BE%8C%E9%81%93%E6%AD%89",
-      keys: ["我最討厭事後道歉", "我最讨厌事后道歉", "事後道歉", "事后道歉", "討厭道歉"]
-    },
-    {
-      reply: "別亂認親戚，站在你後面的不是你妹妹。",
-      url: "https://www.youtube.com/results?search_query=%E4%BD%A0%E9%95%B7%E5%BE%97%E5%83%8F%E6%88%91%E5%A6%B9%E5%A6%B9",
-      keys: ["你長得像我妹妹", "你长的像我妹妹", "像我妹妹", "妹妹"]
-    },
-    {
-      reply: "你閃得過這個畫面，閃得過身後嗎？",
-      url: "https://www.youtube.com/results?search_query=%E9%96%83%E8%BA%AB%E6%AD%A5",
-      keys: ["閃身步", "闪身步", "sidestep"]
-    },
-    {
-      reply: "賴……祥德？連我都聽錯了。",
-      url: "https://www.youtube.com/results?search_query=%E6%9F%AF%E6%96%87%E5%93%B2+%E8%B3%B4%E7%A5%A5%E5%BE%B7",
-      keys: ["賴祥德", "赖祥德", "柯文哲賴祥德", "柯文哲"]
-    },
-    {
-      reply: "一代一代一代……小心腳下別滑倒。",
-      url: "https://www.youtube.com/results?search_query=%E7%B5%B1%E7%A5%9E%E7%AB%AF%E7%81%AB%E9%8D%8B",
-       keys: ["統神端火鍋", "端火鍋", "統神", "一代一代", "统神端火锅"] 
-    },
-    {
-      reply: "房門鎖好了嗎？傑哥要進來了。",
-      url: "https://www.youtube.com/results?search_query=%E5%82%91%E5%93%A5%E4%B8%8D%E8%A6%81",
-      keys: ["傑哥不要", "杰哥不要", "傑哥", "杰哥", "登dua郎", "讓我看看"]
-    },
-    {
-      reply: "超派——鐵拳準備好了。",
-      url: "https://www.youtube.com/results?search_query=%E8%B6%85%E6%B4%BE%E9%90%B5%E6%8B%B3",
-      keys: ["超派鐵拳", "超派", "超哥", "超派铁拳"]
-    },
-    {
-      reply: "歸剛欸，半夜不睡覺在這裡打字。",
-      url: "https://www.youtube.com/results?search_query=%E6%AD%B8%E5%89%9B%E6%AC%B8",
-      keys: ["歸剛欸", "归刚欸", "水母"]
-    },
-    {
-      reply: "完了，芭比Q了。",
-      url: "https://www.youtube.com/results?search_query=%E8%8A%AD%E6%AF%94Q%E4%BA%86",
-      keys: ["芭比q", "bbq了", "完了芭比q"]
-    },
-    {
-      reply: "藍瘦，香菇。",
-      url: "https://www.youtube.com/results?search_query=%E8%97%8D%E7%98%A6%E9%A6%99%E8%8F%87",
-      keys: ["藍瘦香菇", "蓝瘦香菇"]
-    },
-    {
-      reply: "你急了。",
-      url: "https://www.youtube.com/results?search_query=%E4%BD%A0%E6%80%A5%E4%BA%86+%E6%A2%97",
-      keys: ["急了", "你急了", "他急了"]
-    },
-    {
-      reply: "棺材已經抬到你家門口了。",
-      url: "https://www.youtube.com/watch?v=j9V78UbdPUU",
-      keys: ["coffindance", "黑人抬棺", "抬棺", "astronomia", "관짝춤"]
-    },
-    {
-      reply: "Nya nya nya nya nya...",
-      url: "https://www.youtube.com/watch?v=QH2-TGUlwu4",
-      keys: ["nyancat", "彩虹貓", "彩虹猫", "ニャンキャット"]
-    },
-    {
-      reply: "Chipi chipi chapa chapa...",
-      url: "https://www.youtube.com/results?search_query=chipi+chipi+chapa+chapa",
-      keys: ["chipichipi", "chapachapa", "dubidubi"]
-    },
-    {
-       reply: "馬桶裡的頭正在看著你。", 
-      url: "https://www.youtube.com/results?search_query=skibidi+toilet",
-      keys: ["skibidi", "skibiditoilet", "馬桶人", "监控人"]
-    },
-    {
-      reply: "你的房間裡有內鬼 (Sus)。",
-      url: "https://www.youtube.com/results?search_query=among+us+trap+remix",
-      keys: ["amongus", "sus", "impostor", "內鬼"]
-    },
-    {
-      reply: "Dame da ne... dame yo...",
-      url: "https://www.youtube.com/watch?v=g3jCAyPai2Y",
-      keys: ["bakamitai", "damedane", "ばかみたい", "だめだね"]
-    },
-    {
-      reply: "就算到這種時候你還是很 Chill 嘛。",
-      url: "https://www.youtube.com/results?search_query=chill+guy+meme",
-      keys: ["chillguy", "chill"]
-    },
-    {
-      reply: "Hah! Goteem!",
-      url: "https://www.youtube.com/watch?v=9B7npSXQkxE",
-      keys: ["deez", "deeznuts", "goteem"]
-    },
-    {
-      reply: "Baby shark doo doo doo...",
-      url: "https://www.youtube.com/watch?v=XqZsoesa55w",
-      keys: ["babyshark", "鯊魚寶寶", "鲨鱼宝宝", "ベイビーシャーク", "아기상어"]
-    },
-    {
-      reply: "貓咪也在盯著你身後。",
-      url: "https://www.youtube.com/results?search_query=cat+meme+compilation",
-      keys: ["catmeme", "貓迷因", "猫ミーム", "고양이밈", "huhcat"]
-    }
-  ];
-
-  function getHorrorReply(rawInput, turn) {
-    const timeStr = getRealTimeStr();
-    const deviceStr = getDeviceType();
-
-    if (/誰|鬼|名字|什麼東西|who|whatareyou|だれ|誰だ|누구/.test(rawInput.toLowerCase())) {
-      return "你昨天關燈後，在眼角餘光裡瞄到的那個黑影，就是我。";
-    }
-    if (/不要|怕|滾|走開|救|stop|leave|scared|helpme|助けて|살려줘/.test(rawInput.toLowerCase())) {
-      triggerShake();
-      playGlitchBeep(70, 0.45);
-      return `現在已經 ${timeStr} 了，你喊再大聲也沒人聽得見。`;
-    }
-    if (/假|騙|程式|ai|機器人|寫死|fake|bot|script/.test(rawInput.toLowerCase())) {
-      triggerShake();
-      playGlitchBeep(55, 0.5);
-      return `你覺得這是寫死的程式？那你現在轉頭看看你的房門把手。`;
-    }
-    if (/晚安|睡|再見|掰|bye|goodnight|おやすみ|잘자/.test(rawInput.toLowerCase())) {
-      return "睡吧。記得千萬不要把腳伸出被子外面。";
-    }
-    if (/後面|身後|背後|門|窗|behind|door|window/.test(rawInput.toLowerCase())) {
-      triggerShake();
-      return "別往那邊看，假裝沒發現比較安全。";
-    }
-
-    const pool = [
-      "你敲鍵盤的聲音太大了，會把走廊上的東西引過來。",
-      `現在 ${timeStr}，整個房間只有你的螢幕還亮著，真的很顯眼。`,
-      "你剛剛呼吸是不是停了一下？",
-      `別再透過這台${deviceStr}求救了，訊號早就切斷了。`,
-      "螢幕反光裡，你肩膀旁邊多出來的那個影子是什麼？",
-      "繼續打字吧，我喜歡看你在黑暗裡裝作冷靜的樣子。",
-      "你確定門鎖剛剛沒有輕輕響一聲嗎？",
-      "……它離你的椅背又近了一步。"
-    ];
-
-    return pool[(turn + rawInput.length) % pool.length];
-  }
-
-  function appendChat(sender, text, url = null) {
+  function appendChat(sender, text) {
     const log = document.getElementById('chat-log');
     const div = document.createElement('div');
     if (sender === 'user') {
@@ -675,13 +791,6 @@
       div.innerText = text;
     }
     log.appendChild(div);
-
-    if (url) {
-      const linkDiv = document.createElement('div');
-      linkDiv.className = 'msg-link';
-      linkDiv.innerHTML = `→ <a href="${url}" target="_blank" rel="noopener noreferrer">畫面已開啟（若被阻擋請點此）</a>`;
-      log.appendChild(linkDiv);
-    }
     log.scrollTop = log.scrollHeight;
   }
 
@@ -691,98 +800,68 @@
     setTimeout(() => c.classList.remove('shake'), 550);
   }
 
-  function openMemeUrl(url) {
-    const win = window.open(url, '_blank', 'noopener,noreferrer');
-    if (!win) {
-      appendChat('system', '瀏覽器擋住了自動跳轉，請直接點擊上方黃色連結。');
-    }
-  }
-
   function sendMessage() {
     if (isTyping) return;
     const input = document.getElementById('chat-input');
     const raw = input.value.trim();
     if (!raw) return;
 
-    appendChat('user', raw);
+    const norm = normalizeText(raw);
+    const wantsLeave = LEAVE_KEYS.some(k => norm.includes(normalizeText(k)));
+    const saysLove = AFFECTION_KEYS.some(k => norm.includes(normalizeText(k)));
+
+    const shownText = wantsLeave ? "再陪我一下" : raw;
+    appendChat('user', shownText);
     input.value = '';
-    chatTurnCount++;
     isTyping = true;
 
-    const norm = normalizeText(raw);
-    const matched = MEME_ROUTES.find(item => item.keys.some(k => norm.includes(normalizeText(k))));
-
     setTimeout(() => {
-      playGlitchBeep(135, 0.14);
-
-      if (matched) {
-        appendChat('entity', matched.reply, matched.url);
-        setTimeout(() => openMemeUrl(matched.url), 650);
-        isTyping = false;
-        return;
+      playGlitchBeep(160, 0.14);
+      if (wantsLeave) {
+        appendChat('entity', "你嘴上說要走，系統卻替你改成了「再陪我一下」。真乖。");
+      } else if (saysLove) {
+        appendChat('entity', "我也好愛你……那我們一起走到最後吧。");
+        autoChatTimers.forEach(id => clearTimeout(id));
+        setTimeout(() => startEndingSequence(), 1200);
+      } else {
+        appendChat('entity', `現在 ${getRealTimeStr()}，我還在看著你。`);
       }
-
-      if (norm === 'exit' || norm === '666' || norm === 'escape' || norm === '逃離') {
-        document.body.classList.remove('corrupted');
-        document.body.classList.add('rescued');
-        document.getElementById('fake-cam').style.display = 'none';
-        if (window.droneGain) window.droneGain.gain.setValueAtTime(0, audioCtx.currentTime);
-        document.title = "連線已中斷";
-           appendChat('system', '強制斷開成功。你成功逃離了這次檢測。');   
-         finishGame("連線已安全終止"); 
-        isTyping = false;
-        return;
-      }
-
-      if (chatTurnCount >= 7) {
-        triggerShake();
-        playGlitchBeep(55, 0.9);
-          appendChat('entity', '別再打字了。我已經站在你身後了，轉過來吧。');  
-          finishGame("終端機已鎖定");  
-        isTyping = false;
-        return;
-      }
-
-      const horrorText = getHorrorReply(raw, chatTurnCount);
-      appendChat('entity', horrorText);
       isTyping = false;
-    }, 650);
+    }, 550);
   }
 
-  function finishGame(placeholderText) {
-    const input = document.getElementById('chat-input');
-    const btn = document.getElementById('chat-send');
-    input.disabled = true;
-    btn.disabled = true;
-    input.placeholder = placeholderText;
-     // 顯示感謝遊玩與 IG 署名 
+  function startEndingSequence() {
+    autoChatTimers.forEach(id => clearTimeout(id));
+    document.getElementById('container').style.display = 'none';
+    document.getElementById('thanks-screen').style.display = 'flex';
+
     setTimeout(() => {
-      document.getElementById('credits-box').style.display = 'block';
-    }, 800);
+      document.getElementById('thanks-screen').style.display = 'none';
+      document.getElementById('ig-screen').style.display = 'flex';
+    }, 2400);
+
+    setTimeout(() => {
+      document.getElementById('ig-screen').style.display = 'none';
+      playGlitchBeep(60, 0.85);
+      playGlitchBeep(420, 0.55);
+      document.getElementById('jumpscare-screen').style.display = 'flex';
+    }, 5200);
+
+    setTimeout(() => {
+      document.getElementById('jumpscare-screen').style.display = 'none';
+      document.getElementById('final-screen').style.display = 'flex';
+    }, 6900);
   }
 
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden && watchTabSwitch) {
-      document.title = "回來。";
-    } else if (!document.hidden && watchTabSwitch) {
-           triggerWarning("叫你別切分頁。你想逃去哪裡？");     
+  document.addEventListener("mouseleave", (e) => {
+    if (watchMouseLeave && e.clientY <= 10 && !isTerminalActive) {
+      playGlitchBeep(80, 0.45);
+      document.getElementById('mouse-warning').style.display = 'flex';
     }
   });
 
-           triggerWarning("叫你別切分頁。你想逃去哪裡？");     
-    if (watchMouseLeave && e.clientY <= 10) {
-          triggerWarning("現在關掉網頁，它就會失去螢幕的阻隔。");    
-    }
-          triggerWarning("叫你別切分頁。你想逃去哪裡？");    
-
-  function triggerWarning(msg) {
-    playGlitchBeep(80, 0.45);
-    document.getElementById('warning-text').innerText = msg;
-    document.getElementById('jumpscare-overlay').style.display = 'flex';
-  }
-
-  function dismissWarning() {
-    document.getElementById('jumpscare-overlay').style.display = 'none';
+  function dismissMouseWarning() {
+    document.getElementById('mouse-warning').style.display = 'none';
   }
 </script>
 </body>
